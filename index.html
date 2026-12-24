@@ -1,21 +1,22 @@
 <!doctype html>
 <html lang="en">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="apple-mobile-web-app-title" content="MSSM VSEPR">
+<meta name="apple-mobile-web-app-title" content="VSEPR Viewer">
 <style>body{margin:0}</style>
 <meta charset="utf-8">
 <meta name="claude:viewport-fit-sides" content="cover">
-<title>MSSM VSEPR Model Viewer</title>
+<title>VSEPR Viewer</title>
 <style>
 /* Layout: formula bar on top; 3D stage beside a data sheet, stacked on phones */
 :root{--bg:#f3f6f8;--panel:#fff;--fg:#14222e;--mute:#566978;--line:#d5dee5;--accent:#0b6e8a;--on:#fff;--stage:#0f1b26;--ink:#e8f1f7;--warn:#8a4b00}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0a1117;--panel:#121c25;--fg:#e3edf4;--mute:#93a7b6;--line:#263642;--accent:#53c2dd;--on:#06222b;--stage:#05090d;--warn:#f0b35c;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#0a1117;--panel:#121c25;--fg:#e3edf4;--mute:#93a7b6;--line:#263642;--accent:#53c2dd;--on:#06222b;--stage:#05090d;--warn:#f0b35c;color-scheme:dark}
 *{box-sizing:border-box}
-body{background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px}
-main{max-width:1000px;margin:auto;display:flex;flex-direction:column;gap:14px}
-h1{font-size:22px;margin:0}
-header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:10px}
+main{max-width:1000px;margin:auto;display:flex;flex-direction:column;gap:8px}
+.ex{gap:4px}.ex button{font-size:11px;line-height:1.3;padding:2px 6px;border-radius:4px}
+h1{font-size:13px;margin:0}
+header{display:flex;align-items:baseline;gap:12px}
 .by{margin-left:auto;font-size:13px;color:var(--mute)}
 form,.row{display:flex;gap:8px;flex-wrap:wrap}
 input[type=text]{flex:1;min-width:0;font:18px ui-monospace,monospace;padding:9px 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--fg)}
@@ -36,12 +37,10 @@ dt{color:var(--mute)}dd{margin:0;text-align:right;font-variant-numeric:tabular-n
 label{display:flex;gap:5px;align-items:center}
 </style>
 <main>
-<header><h1>MSSM VSEPR Model Viewer</h1><span class="by">By H.H.</span></header>
+<header><h1>VSEPR Viewer</h1><span class="by">By H.H.</span></header>
 <form id="f"><input type="text" id="q" value="SF4" aria-label="Molecular formula or ring name" autocomplete="off" spellcheck="false"><button type="submit">Show model</button></form>
-<div class="row" id="ex"></div>
-<div class="row" id="exr" aria-label="Ring examples"></div>
-<p class="hint">Charges: NH4+, SO4^2-, PO4^3-. For several central atoms, write them in order: H2CCH2, CH3CH2OH. Main-group elements.</p>
-<p class="hint">Rings: a name (benzene, cyclohexane, caffeine), cyclo-C5H10, C6H5OH, or SMILES such as C1CCCCC1.</p>
+<div class="row ex" id="ex"></div>
+<div class="row ex" id="exr" aria-label="Ring examples"></div>
 <p id="err" role="alert"></p>
 <div class="grid">
 <div>
@@ -56,6 +55,7 @@ label{display:flex;gap:5px;align-items:center}
 </div>
 <section id="info"></section>
 </div>
+<p class="hint">Try NH4+, SO4^2-, CH3CH2OH, benzene, cyclo-C5H10, or SMILES (C1CCCCC1).</p>
 </main>
 <script>
 //--CHEM--
