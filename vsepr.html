@@ -489,6 +489,12 @@ function relax(mol){
         p.g=touch?Math.acos(-Math.cos(r.g*rad/2)*Math.cos(outer*rad/2))/rad:outer;
       }else p.g=109.5;
     }
+    // Three ring bonds (P4, cubane): the fourth domain points straight out, equally far from all three.
+    const core=new Set(ringed.flatMap(p=>[p.x,p.y]));
+    if(n==4&&ringed.length==3&&core.size==3){
+      const g=ringed.reduce((t,p)=>t+p.g,0)/3,out=180-Math.asin(Math.min(1,2/Math.sqrt(3)*Math.sin(g*rad/2)))/rad;
+      for(const p of pairs)if(!ringed.includes(p))p.g=out;
+    }
     for(const p of pairs){
       if(near.has(key(p.x,p.y))&&p.L==3)continue;
       const u=len(i,p.x),v=len(i,p.y);
