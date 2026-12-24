@@ -7,6 +7,7 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0a1117;--panel:#121c25;--fg:#e3edf4;--mute:#93a7b6;--line:#263642;--accent:#53c2dd;--on:#06222b;--stage:#05090d;--warn:#f0b35c;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#0a1117;--panel:#121c25;--fg:#e3edf4;--mute:#93a7b6;--line:#263642;--accent:#53c2dd;--on:#06222b;--stage:#05090d;--warn:#f0b35c;color-scheme:dark}
 *{box-sizing:border-box}
+html{touch-action:manipulation}
 body{background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:10px}
 main{max-width:1000px;margin:auto;display:flex;flex-direction:column;gap:8px}
 .ex{gap:4px}.ex button{font-size:11px;line-height:1.3;padding:2px 6px;border-radius:4px}
@@ -22,7 +23,7 @@ button[type=submit]{background:var(--accent);color:var(--on);border-color:var(--
 #err{color:var(--warn);margin:0}
 .grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:14px}
 @media (max-width:720px){.grid{grid-template-columns:minmax(0,1fr)}}
-canvas{width:100%;height:460px;background:var(--stage);border-radius:8px;touch-action:none;cursor:grab;display:block}
+canvas{width:100%;height:460px;background:var(--stage);border-radius:8px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;cursor:grab;display:block}
 section{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;min-width:0}
 h2{margin:0;font-size:21px;color:var(--accent)}
 dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:14px 0}
@@ -44,7 +45,6 @@ label{display:flex;gap:5px;align-items:center}
 <label><input type="checkbox" id="ang" checked>Angles</label>
 <label><input type="checkbox" id="spin">Spin</label>
 </div>
-<p class="hint" id="how"></p>
 </div>
 <section id="info"></section>
 </div>
@@ -772,14 +772,15 @@ cv.onpointerup=e=>{
 cv.onpointercancel=e=>pts.delete(e.pointerId);
 cv.addEventListener("wheel",e=>{e.preventDefault();
   const d=e.deltaY*(e.deltaMode==1?16:1);zoomAt(Math.exp(-Math.max(-60,Math.min(60,d))*(e.ctrlKey?.01:.003)),e.clientX,e.clientY);draw()},{passive:false});
+// Stop iPhone Safari's own double-tap zoom, which nudges the page. Pointer events still arrive.
+for(const t of["touchstart","touchend"])cv.addEventListener(t,e=>{if(e.cancelable)e.preventDefault()},{passive:false});
 // Safari on a Mac reports trackpad pinches as gesture events
 let gs=1;
 cv.addEventListener("gesturestart",e=>{e.preventDefault();gs=e.scale});
 cv.addEventListener("gesturechange",e=>{e.preventDefault();if(!pts.size){zoomAt(e.scale/gs,e.clientX,e.clientY);draw()}gs=e.scale});
-$("how").textContent=matchMedia("(pointer:coarse)").matches?"Drag to rotate. Pinch to zoom, two fingers to move. Double-tap to reset.":"Drag to rotate. Scroll or pinch to zoom, Shift-drag to move. Double-click to reset.";
 $("lp").onchange=$("ang").onchange=draw;
 (function tick(){if($("spin").checked&&!pts.size){ry+=.008;draw()}requestAnimationFrame(tick)})();
-$("f").onsubmit=e=>{e.preventDefault();show($("q").value)};
+$("f").onsubmit=e=>{e.preventDefault();$("q").blur();show($("q").value)};
 for(const f of["H2CCH2","CH3CH2OH","CH3COOH","CO2","BF3","CH4","NH3","H2O","PCl5","SF4","ClF3","XeF4","SF6","NO3-","SO4^2-","benzene","cyclohexane","pyridine","pyrrole","naphthalene","C6H5OH","S8","P4","cubane","caffeine"]){
   const b=document.createElement("button");b.type="button";b.textContent=/[a-z]{3}/.test(f)?f:sub(f);b.onclick=()=>{$("q").value=f;show(f)};$("ex").append(b)}
 addEventListener("resize",draw);
