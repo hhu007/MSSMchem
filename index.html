@@ -49,9 +49,8 @@ label{display:flex;gap:5px;align-items:center}
 <label><input type="checkbox" id="lp" checked>Lone pairs</label>
 <label><input type="checkbox" id="ang" checked>Angles</label>
 <label><input type="checkbox" id="spin">Spin</label>
-<button id="zi" type="button">Zoom in</button><button id="zo" type="button">Zoom out</button>
 </div>
-<p class="hint">Drag to rotate.</p>
+<p class="hint" id="how"></p>
 </div>
 <section id="info"></section>
 </div>
@@ -603,7 +602,7 @@ function build(text){
 //--END--
 
 const $=id=>document.getElementById(id),cv=$("c"),ctx=cv.getContext("2d");
-let model,scene,sel=0,angs,rx=-.3,ry=1,zoom=1;
+let model,scene,sel=0,angs,rx=-.3,ry=1,zoom=1,px=0,py=0;
 const sub=s=>s.replace(/(?<=[A-Za-z)])\d+/g,d=>[...d].map(x=>"₀₁₂₃₄₅₆₇₈₉"[x]).join(""));
 function singleScene(m){
   const g=layout(m),atoms=[{el:m.c,pos:[0,0,0]}],bonds=[],lps=g.lps.map(d=>({i:0,d})),nbr=[];
@@ -678,7 +677,7 @@ function show(text){
   try{
     const r=build(text),m=r.single||r.multi;
     const next=r.single?singleScene(m):multiScene(m);
-    model=m;scene=next;$("err").textContent="";
+    model=m;scene=next;zoom=1;px=py=0;$("err").textContent="";
     rx=next.ring?(next.thick<.12?-.5:-1.15):-.3;ry=r.single?1:next.ring?.25:.45;
     angs=scene.centers[0]?angleList(scene.centers[0].dirs):[];
     $("info").innerHTML=r.single?singlePanel(m):multiPanel(m);
@@ -697,7 +696,7 @@ function draw(){
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
   const reach=Math.max(...scene.atoms.map(a=>Math.hypot(...a.pos)));
   const S=Math.min(w,h)*Math.min(.21,.42/(reach+.5))*zoom,items=[];
-  const pr=v=>{const[x,y,z]=rot(v),k=12/(12-z);return{x:w/2+x*S*k,y:h/2-y*S*k,z,k}};
+  const pr=v=>{const[x,y,z]=rot(v),k=12/(12-z);return{x:w/2+px+x*S*k,y:h/2+py-y*S*k,z,k}};
   const rad=el=>EL[el].r*(scene.atoms.length>7?.85:1);
   scene.atoms.forEach(at=>{const p=pr(at.pos),el=at.el,e=EL[el],R=rad(el)*S*p.k;items.push({z:p.z,f(){
     const g=ctx.createRadialGradient(p.x-R*.35,p.y-R*.35,R*.05,p.x,p.y,R);
@@ -744,14 +743,48 @@ function draw(){
   });
 }
 function shade(hex){const n=parseInt(hex.slice(1),16);return"rgb("+[16,8,0].map(s=>Math.round((n>>s&255)*.45)).join()+")"}
-let last=null;
-cv.onpointerdown=e=>{last=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)};
-cv.onpointermove=e=>{if(!last)return;ry+=(e.clientX-last[0])*.01;rx+=(e.clientY-last[1])*.01;last=[e.clientX,e.clientY];draw()};
-cv.onpointerup=cv.onpointercancel=()=>last=null;
-$("zi").onclick=()=>{zoom=Math.min(2,zoom*1.15);draw()};
-$("zo").onclick=()=>{zoom=Math.max(.5,zoom/1.15);draw()};
+// One finger rotates; two fingers pinch and pan. Mouse: wheel zooms, shift-drag pans.
+const pts=new Map();let moved=0,multi=false,tapAt=0;
+const resetView=()=>{zoom=1;px=py=0;draw()};
+function zoomAt(f,x,y){ // keep the point under the fingers or cursor still
+  const b=cv.getBoundingClientRect(),z=Math.max(.5,Math.min(5,zoom*f)),k=z/zoom,u=x-b.left-b.width/2,v=y-b.top-b.height/2;
+  px=u-(u-px)*k;py=v-(v-py)*k;zoom=z;
+}
+const grip=()=>{const[a,b]=[...pts.values()];return{x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,d:Math.hypot(a[0]-b[0],a[1]-b[1])||1}};
+cv.onpointerdown=e=>{
+  if(!pts.size){moved=0;multi=false}
+  pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size>1)multi=true;
+  cv.setPointerCapture(e.pointerId);
+};
+cv.onpointermove=e=>{
+  const p=pts.get(e.pointerId);if(!p)return;
+  const dx=e.clientX-p[0],dy=e.clientY-p[1],now=[e.clientX,e.clientY];
+  moved+=Math.hypot(dx,dy);
+  if(pts.size==2){
+    const a=grip();pts.set(e.pointerId,now);const b=grip();
+    zoomAt(b.d/a.d,a.x,a.y);px+=b.x-a.x;py+=b.y-a.y;
+  }else{
+    pts.set(e.pointerId,now);
+    if(pts.size>2)return;
+    if(e.shiftKey){px+=dx;py+=dy}else{ry+=dx*.01;rx+=dy*.01}
+  }
+  draw();
+};
+cv.onpointerup=e=>{
+  pts.delete(e.pointerId);
+  if(pts.size||multi||moved>8)return;
+  if(e.timeStamp-tapAt<350){tapAt=0;resetView()}else tapAt=e.timeStamp;
+};
+cv.onpointercancel=e=>pts.delete(e.pointerId);
+cv.addEventListener("wheel",e=>{e.preventDefault();
+  const d=e.deltaY*(e.deltaMode==1?16:1);zoomAt(Math.exp(-Math.max(-60,Math.min(60,d))*(e.ctrlKey?.01:.003)),e.clientX,e.clientY);draw()},{passive:false});
+// Safari on a Mac reports trackpad pinches as gesture events
+let gs=1;
+cv.addEventListener("gesturestart",e=>{e.preventDefault();gs=e.scale});
+cv.addEventListener("gesturechange",e=>{e.preventDefault();if(!pts.size){zoomAt(e.scale/gs,e.clientX,e.clientY);draw()}gs=e.scale});
+$("how").textContent=matchMedia("(pointer:coarse)").matches?"Drag to rotate. Pinch to zoom, two fingers to move. Double-tap to reset.":"Drag to rotate. Scroll or pinch to zoom, Shift-drag to move. Double-click to reset.";
 $("lp").onchange=$("ang").onchange=draw;
-(function tick(){if($("spin").checked&&!last){ry+=.008;draw()}requestAnimationFrame(tick)})();
+(function tick(){if($("spin").checked&&!pts.size){ry+=.008;draw()}requestAnimationFrame(tick)})();
 $("f").onsubmit=e=>{e.preventDefault();show($("q").value)};
 for(const f of["H2CCH2","CH3CH2OH","CH3COOH","CO2","BF3","CH4","NH3","H2O","PCl5","SF4","ClF3","XeF4","SF6","NO3-","SO4^2-"]){
   const b=document.createElement("button");b.type="button";b.textContent=sub(f);b.onclick=()=>{$("q").value=f;show(f)};$("ex").append(b)}
