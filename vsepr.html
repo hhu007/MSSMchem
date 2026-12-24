@@ -35,7 +35,6 @@ label{display:flex;gap:5px;align-items:center}
 <header><h1>VSEPR Viewer</h1><span class="by">By H.H.</span></header>
 <form id="f"><input type="text" id="q" value="SF4" aria-label="Molecular formula or ring name" autocomplete="off" spellcheck="false"><button type="submit">Show model</button></form>
 <div class="row ex" id="ex"></div>
-<div class="row ex" id="exr" aria-label="Ring examples"></div>
 <p id="err" role="alert"></p>
 <div class="grid">
 <div>
@@ -781,10 +780,8 @@ $("how").textContent=matchMedia("(pointer:coarse)").matches?"Drag to rotate. Pin
 $("lp").onchange=$("ang").onchange=draw;
 (function tick(){if($("spin").checked&&!pts.size){ry+=.008;draw()}requestAnimationFrame(tick)})();
 $("f").onsubmit=e=>{e.preventDefault();show($("q").value)};
-for(const f of["H2CCH2","CH3CH2OH","CH3COOH","CO2","BF3","CH4","NH3","H2O","PCl5","SF4","ClF3","XeF4","SF6","NO3-","SO4^2-"]){
-  const b=document.createElement("button");b.type="button";b.textContent=sub(f);b.onclick=()=>{$("q").value=f;show(f)};$("ex").append(b)}
-for(const f of["benzene","cyclohexane","cyclopropane","cyclopentane","pyridine","pyrrole","naphthalene","C6H5OH","S8","P4","cubane","caffeine"]){
-  const b=document.createElement("button");b.type="button";b.textContent=/[a-z]{3}/.test(f)?f:sub(f);b.onclick=()=>{$("q").value=f;show(f)};$("exr").append(b)}
+for(const f of["H2CCH2","CH3CH2OH","CH3COOH","CO2","BF3","CH4","NH3","H2O","PCl5","SF4","ClF3","XeF4","SF6","NO3-","SO4^2-","benzene","cyclohexane","pyridine","pyrrole","naphthalene","C6H5OH","S8","P4","cubane","caffeine"]){
+  const b=document.createElement("button");b.type="button";b.textContent=/[a-z]{3}/.test(f)?f:sub(f);b.onclick=()=>{$("q").value=f;show(f)};$("ex").append(b)}
 addEventListener("resize",draw);
 show($("q").value);
 </script>
