@@ -36,10 +36,12 @@ dt{color:var(--mute)}dd{margin:0;text-align:right;font-variant-numeric:tabular-n
 label{display:flex;gap:5px;align-items:center}
 </style>
 <main>
-<header><h1>MSSM VSEPR Model Viewer</h1><span class="by">By Mr. Hu with Claude</span></header>
-<form id="f"><input type="text" id="q" value="SF4" aria-label="Molecular formula" autocomplete="off" spellcheck="false"><button type="submit">Show model</button></form>
+<header><h1>MSSM VSEPR Model Viewer</h1><span class="by">By H.H.</span></header>
+<form id="f"><input type="text" id="q" value="SF4" aria-label="Molecular formula or ring name" autocomplete="off" spellcheck="false"><button type="submit">Show model</button></form>
 <div class="row" id="ex"></div>
-<p class="hint">Charges: NH4+, SO4^2-, PO4^3-. For several central atoms, write them in order: H2CCH2, CH3CH2OH. Main-group elements; no rings.</p>
+<div class="row" id="exr" aria-label="Ring examples"></div>
+<p class="hint">Charges: NH4+, SO4^2-, PO4^3-. For several central atoms, write them in order: H2CCH2, CH3CH2OH. Main-group elements.</p>
+<p class="hint">Rings: a name (benzene, cyclohexane, caffeine), cyclo-C5H10, C6H5OH, or SMILES such as C1CCCCC1.</p>
 <p id="err" role="alert"></p>
 <div class="grid">
 <div>
@@ -175,7 +177,7 @@ function angles(bonds){
 
 const GROUPV={H:[1],B:[3],C:[4],Si:[4],Ge:[4],N:[3],P:[3,5],As:[3,5],O:[2],S:[2,4,6],Se:[2,4],F:[1],Cl:[1],Br:[1],I:[1]};
 const ALIAS={"C2H2":"HCCH","C2H4":"H2CCH2","C2H6":"CH3CH3","C3H6":"CH2CHCH3","C3H8":"CH3CH2CH3","H2O2":"HOOH","N2H4":"H2NNH2","CH4O":"CH3OH"};
-const HOWTO="Write it in condensed form, atom by atom, e.g. CH3CH2OH or CH3OCH3. Rings such as benzene aren't supported.";
+const HOWTO="Write it in condensed form, atom by atom, e.g. CH3CH2OH or CH3OCH3. For rings, use a name (cyclohexane), cyclo-C5H10, or SMILES (C1CCCCC1).";
 function chain(input){
   let s=input.trim().replace(/[₀-₉]/g,d=>"₀₁₂₃₄₅₆₇₈₉".indexOf(d)).replace(/[−–]/g,"-").replace(/⁺/g,"+").replace(/⁻/g,"-");
   const{n,q}=parse(s);
@@ -296,7 +298,304 @@ function embed(mol){
   A.forEach((a,i)=>a.nb.forEach(x=>{if(x.to>i)bonds.push({a:i,b:x.to,order:x.order})}));
   return{atoms:A,bonds,lps};
 }
+//--RINGS--
+// Ring molecules arrive as a name, a formula, cyclo-C6H12, C6H5-X, or SMILES (C1CCCCC1).
+const RINGS={};
+`benzene|c1ccccc1;toluene|Cc1ccccc1;phenol|Oc1ccccc1;aniline|Nc1ccccc1;benzoic acid|OC(=O)c1ccccc1;benzaldehyde|O=Cc1ccccc1;nitrobenzene|[O-][N+](=O)c1ccccc1;benzenesulfonic acid|OS(=O)(=O)c1ccccc1;styrene|C=Cc1ccccc1;chlorobenzene|Clc1ccccc1;biphenyl|c1ccccc1-c1ccccc1;o-xylene|Cc1ccccc1C;m-xylene|Cc1cccc(C)c1;p-xylene|Cc1ccc(C)cc1;naphthalene|c1ccc2ccccc2c1;anthracene|c1ccc2cc3ccccc3cc2c1;phenanthrene|c1ccc2c(c1)ccc1ccccc12;indole|c1ccc2[nH]ccc2c1;pyridine|c1ccncc1;pyrimidine|c1cncnc1;pyrrole|c1cc[nH]c1;furan|c1ccoc1;thiophene|c1ccsc1;imidazole|c1c[nH]cn1;purine|c1ncc2nc[nH]c2n1;caffeine|Cn1cnc2c1c(=O)n(C)c(=O)n2C;aspirin|CC(=O)Oc1ccccc1C(=O)O;benzoquinone|O=C1C=CC(=O)C=C1;cyclopentadiene|C1C=CC=C1;1,3-cyclohexadiene|C1CC=CC=C1;cyclobutadiene|C1=CC=C1;cyclooctatetraene|C1=CC=CC=CC=C1;cyclohexanol|OC1CCCCC1;cyclohexanone|O=C1CCCCC1;methylcyclohexane|CC1CCCCC1;decalin|C1CCC2CCCCC2C1;norbornane|C1CC2CCC1C2;adamantane|C1C2CC3CC1CC(C2)C3;cubane|C12C3C4C1C5C2C3C45;oxirane|C1CO1;ethylene oxide|C1CO1;aziridine|C1CN1;tetrahydrofuran|C1CCOC1;thf|C1CCOC1;dioxane|C1COCCO1;piperidine|C1CCNCC1;morpholine|C1COCCN1;borazine|B1NBNBN1;sulfur|S1SSSSSSS1;white phosphorus|P12P3P1P23`.split(";").forEach(s=>{const[k,v]=s.split("|");RINGS[k]=v});
+["prop","but","pent","hex","hept","oct"].forEach((k,i)=>{RINGS["cyclo"+k+"ane"]="C1"+"C".repeat(i+2)+"1";RINGS["cyclo"+k+"ene"]="C1=C"+"C".repeat(i+1)+"1"});
+const RINGF={"C6H6":"benzene","C6H12":"cyclohexane","C7H8":"toluene","C6H6O":"phenol","C6H7N":"aniline","C10H8":"naphthalene","C14H10":"anthracene","C5H5N":"pyridine","C4H4O":"furan","C4H4S":"thiophene","C4H5N":"pyrrole","C8H10N4O2":"caffeine","C9H8O4":"aspirin","B3N3H6":"borazine","S8":"sulfur","P4":"white phosphorus"};
+const CONDENSED={"C6H5NO2":"nitrobenzene","C6H5SO3H":"benzenesulfonic acid"};
+const RINGLIMIT=24,RINGHELP="For rings, use a name (cyclohexane), cyclo-C5H10, C6H5OH, or SMILES (C1CCCCC1).";
+// Phenyl and cyclohexyl travel through the chain builder as one-bond pseudo-atoms.
+const GROUPS={Ph:"c1ccccc1",Cy:"C1CCCCC1"};
+for(const k in GROUPS){EL[k]={v:1,p:2,x:2.5};GROUPV[k]=[1]}
+
+function finish(atoms,extra){
+  const heavy=atoms.filter(a=>a.el!="H").length;
+  if(heavy>RINGLIMIT)throw Error("That molecule is too large. The limit for ring molecules is "+RINGLIMIT+" non-hydrogen atoms.");
+  return perceive({atoms,heavy,q:atoms.reduce((t,a)=>t+a.charge,0),...extra});
+}
+const join=(A,a,b,order)=>{A[a].nb.push({to:b,order});A[b].nb.push({to:a,order})};
+const newAtom=(el,charge=0)=>({el,charge,lp:0,nb:[]});
+
+function smiles(s){
+  const A=[],E=[],open={},stack=[];let prev=-1,bond=0,i=0;
+  const edge=(a,b,o)=>{
+    if(a==b||E.some(e=>e.a==a&&e.b==b||e.a==b&&e.b==a))throw Error("That SMILES joins the same two atoms twice.");
+    E.push({a,b,order:o||1,free:!o&&A[a].ar&&A[b].ar});
+  };
+  const atom=a=>{A.push(a);const k=A.length-1;if(prev>=0)edge(prev,k,bond);prev=k;bond=0};
+  while(i<s.length){
+    const r=s.slice(i);let m;
+    if(m=r.match(/^\[([A-Z][a-z]?|[cnosp])@{0,2}(?:H(\d*))?(?:([+-])(\d*))?\]/)){
+      const el=m[1][0].toUpperCase()+m[1].slice(1);
+      if(!EL[el]||GROUPS[el])throw Error(el+" isn't supported.");
+      atom({el,ar:/^[a-z]/.test(m[1]),h:/H/.test(m[0].slice(1+m[1].length))?+(m[2]||1):0,charge:m[3]?(m[3]=="+"?1:-1)*(m[4]||1):0,fixed:true});
+    }else if(m=r.match(/^(Cl|Br|[BCNOPSFI]|[cnosp])/))atom({el:m[0][0].toUpperCase()+m[0].slice(1),ar:/^[a-z]/.test(m[0]),h:0,charge:0});
+    else if(m=r.match(/^[-=#]/))bond={"-":1,"=":2,"#":3}[m[0]];
+    else if(m=r.match(/^[/\\]/));
+    else if(m=r.match(/^\d/)){
+      if(prev<0)throw Error("A SMILES ring number must follow an atom.");
+      const o=open[m[0]];
+      if(o){edge(o.at,prev,bond||o.bond);delete open[m[0]]}else open[m[0]]={at:prev,bond};
+      bond=0;
+    }else if(m=r.match(/^\(/)){if(prev<0)throw Error("Unmatched parenthesis.");stack.push(prev)}
+    else if(m=r.match(/^\)/)){if(!stack.length)throw Error("Unmatched parenthesis.");prev=stack.pop()}
+    else throw Error("I couldn't read '"+r[0]+"' in that SMILES. "+RINGHELP);
+    i+=m[0].length;
+  }
+  if(stack.length)throw Error("Unmatched parenthesis.");
+  if(Object.keys(open).length)throw Error("Ring number "+Object.keys(open)[0]+" is opened but never closed.");
+  if(bond)throw Error("That SMILES ends with an unfinished bond.");
+  // Give lowercase (aromatic) atoms alternating double bonds.
+  const of=k=>E.filter(e=>e.a==k||e.b==k);
+  const pi=A.map((a,k)=>a.ar&&of(k).every(e=>e.order==1)&&(a.el=="C"?a.charge==0:(a.el=="N"||a.el=="P")&&of(k).length+a.h==(a.charge==1?3:2)));
+  const todo=new Set(pi.map((p,k)=>p?k:-1).filter(k=>k>=0));
+  const match=()=>{
+    if(!todo.size)return true;
+    const k=[...todo].map(k=>({k,n:of(k).filter(e=>e.free&&todo.has(e.a+e.b-k)).length})).sort((x,y)=>x.n-y.n)[0].k;
+    todo.delete(k);
+    for(const e of of(k)){const o=e.a+e.b-k;
+      if(e.free&&todo.has(o)){todo.delete(o);e.order=2;if(match())return true;e.order=1;todo.add(o)}}
+    todo.add(k);return false;
+  };
+  if(!match())throw Error("Those lowercase aromatic atoms can't form alternating double bonds. A ring N that carries H is written [nH].");
+  const out=A.map(a=>newAtom(a.el,a.charge));
+  E.forEach(e=>join(out,e.a,e.b,e.order));
+  A.forEach((a,k)=>{
+    const sum=out[k].nb.reduce((t,x)=>t+x.order,0);let h=a.h;
+    if(!a.fixed){const v=GROUPV[a.el].find(v=>v>=sum);h=v===undefined?0:v-sum}
+    for(let j=0;j<h;j++){out.push(newAtom("H"));join(out,k,out.length-1,1)}
+    const left=EL[a.el].v-a.charge-sum-h;
+    if(left<0||left%2||(EL[a.el].p==2&&2*(sum+h)+left>8))throw Error(a.el+" has an impossible number of bonds there. Charged atoms need brackets, e.g. nitro is [N+](=O)[O-].");
+    out[k].lp=left/2;
+  });
+  return out;
+}
+
+// cyclo-C4H8O: every non-hydrogen atom joins one ring, in the order written.
+function cyclo(f){
+  let prev;do{prev=f;f=f.replace(/\(([A-Za-z0-9]+)\)(\d*)/,(_,g,k)=>g.repeat(Math.min(+k||1,20)))}while(f!=prev);
+  const{n,q}=parse(f),els=[];
+  if(q)throw Error("The cyclo- form can't take a charge. Use SMILES instead.");
+  for(const[,el,k]of f.matchAll(/([A-Z][a-z]?)(\d*)/g))if(el!="H")for(let i=0;i<Math.min(+k||1,30);i++)els.push(el);
+  if(els.some(e=>!["B","C","N","O","P","S"].includes(e)))throw Error("cyclo- is for plain rings of B, C, N, O, P and S. For attached groups use SMILES, e.g. ClC1CCCCC1.");
+  if(els.length<3||els.length>12)throw Error("cyclo- needs 3 to 12 ring atoms.");
+  const N=els.length,free=els.map(e=>GROUPV[e][0]-2),u=(free.reduce((a,b)=>a+b,0)-(n.H||0))/2;
+  const dbl=Array(N).fill(false);
+  const place=(i,left)=>{
+    if(!left)return true;
+    if(i>=N)return false;
+    const j=(i+1)%N;
+    if(free[i]&&free[j]&&!dbl[(i+N-1)%N]&&!dbl[j]){dbl[i]=true;if(place(i+2,left-1))return true;dbl[i]=false}
+    return place(i+1,left);
+  };
+  if(u<0||u%1||!place(0,u))throw Error("Those hydrogens don't fit a single ring. For example, cyclohexane is cyclo-C6H12 and cyclohexene is cyclo-C6H10.");
+  return els.map((e,i)=>e+(i==0?"1":i==N-1?(dbl[i]?"=":"")+"1":"")+(i<N-1&&dbl[i]?"=":"")).join("");
+}
+
+// Swap each Ph or Cy pseudo-atom for its six-membered ring.
+function expand(mol){
+  const A=mol.atoms;
+  A.slice().forEach((a,i)=>{
+    if(!GROUPS[a.el])return;
+    const g=smiles(GROUPS[a.el]),drop=g[0].nb.find(x=>g[x.to].el=="H").to,at=new Map([[0,i]]);
+    g.forEach((x,k)=>{if(k&&k!=drop){at.set(k,A.length);A.push(x)}});
+    const nb=g[0].nb.filter(x=>x.to!=drop);
+    g.forEach((x,k)=>{if(k&&k!=drop)x.nb=x.nb.map(y=>({...y,to:at.get(y.to)}))});
+    a.el="C";a.lp=0;a.nb.push(...nb.map(y=>({...y,to:at.get(y.to)})));
+  });
+  return A;
+}
+
+function ringInput(text){
+  const s=text.trim().replace(/[₀-₉]/g,d=>"₀₁₂₃₄₅₆₇₈₉".indexOf(d)).replace(/[−–]/g,"-").replace(/⁺/g,"+").replace(/⁻/g,"-").replace(/≡/g,"#");
+  const name=s.toLowerCase().replace(/\s+/g," ");
+  if(Object.hasOwn(RINGS,name))return finish(smiles(RINGS[name]),{title:name});
+  let m=s.match(/^(?:cyclo-?|c-)(?=[A-Z(])(.*)$/);
+  if(m)return finish(smiles(cyclo(m[1].replace(/\s/g,""))),{title:"cyclo-"+m[1],fromFormula:true});
+  const bare=s.replace(/\[[^\]]*\]/g,"*");
+  if(!/H/.test(bare)&&(bare.match(/1/g)||[]).length>1&&/^[A-Za-z0-9*()=#/\\-]+$/.test(bare))return finish(smiles(s),{title:s,stereo:/[@/\\]/.test(s)});
+  if(/[a-z]{3}/.test(s))throw Error("I don't know that name. Try a formula instead. "+RINGHELP);
+  const f=s.replace(/\s/g,"").replace(/[=#]|-(?=[A-Z(])/g,"");
+  if(CONDENSED[f])return finish(smiles(RINGS[CONDENSED[f]]),{title:CONDENSED[f]});
+  const syms=f.match(/[A-Z][a-z]?/g)||[];
+  if(/^[A-Za-z0-9]+$/.test(f)&&new Set(syms).size==syms.length){
+    const n=parse(f).n,hit=Object.keys(RINGF).find(k=>{const o=parse(k).n;return Object.keys(o).length==syms.length&&syms.every(e=>o[e]==n[e])});
+    if(hit)return finish(smiles(RINGS[RINGF[hit]]),{title:RINGF[hit],isomers:/^C/.test(hit)});
+  }
+  if(/C6H4(?!\d)/.test(f))throw Error("C6H4 doesn't say where the two groups sit on the ring. Use a name (p-xylene) or SMILES (Clc1ccc(Cl)cc1).");
+  const g=f.replace(/C6H5(?!\d)/g,"Ph").replace(/C6H11(?!\d)/g,"Cy");
+  if(/Ph|Cy/.test(g)&&!/^(Ph|Cy)[+-]?$/.test(g))return finish(expand(chain(g)),{title:f,fromFormula:true});
+  return null;
+}
+
+// Find the smallest rings, decide which are aromatic, and mark lone pairs that join the pi system.
+function perceive(mol){
+  const A=mol.atoms,N=A.length,D=A.map((_,s)=>{
+    const d=Array(N).fill(Infinity),q=[s];d[s]=0;
+    for(const i of q)for(const x of A[i].nb)if(d[x.to]==Infinity){d[x.to]=d[i]+1;q.push(x.to)}
+    return d;
+  });
+  if(D[0].some(d=>d==Infinity))throw Error("That describes more than one molecule.");
+  const seen=new Set(),rings=[];
+  A.forEach((a,i)=>a.nb.forEach((x,p)=>a.nb.slice(p+1).forEach(y=>{
+    const from=new Map([[x.to,-1]]),q=[x.to];
+    for(const k of q){if(k==y.to)break;for(const z of A[k].nb)if(z.to!=i&&!from.has(z.to)){from.set(z.to,k);q.push(z.to)}}
+    if(!from.has(y.to))return;
+    const r=[i];for(let k=y.to;k!=-1;k=from.get(k))r.push(k);
+    const key=[...r].sort((a,b)=>a-b).join();
+    // keep only rings with no shortcut across them
+    if(seen.has(key)||r.some((u,s)=>r.some((v,t)=>D[u][v]<Math.min(Math.abs(s-t),r.length-Math.abs(s-t)))))return;
+    seen.add(key);rings.push(r);
+  })));
+  const inRing=(a,b)=>rings.some(r=>{const s=r.indexOf(a),t=r.indexOf(b);return s>=0&&t>=0&&[1,r.length-1].includes(Math.abs(s-t))});
+  const share=(i)=>{ // pi electrons atom i offers a ring; null breaks the conjugation
+    const a=A[i],d=a.nb.filter(x=>x.order>1);
+    if(a.nb.length>3||d.length>1||d.some(x=>x.order>2))return null;
+    if(d.length)return inRing(i,d[0].to)?1:["O","S","N"].includes(A[d[0].to].el)?0:null;
+    return a.lp?2:a.el=="B"||a.charge==1&&a.el=="C"?0:null;
+  };
+  const arom=rings.filter(r=>{const e=r.map(share);return r.length>4&&r.length<8&&!e.includes(null)&&e.reduce((x,y)=>x+y,0)==6});
+  for(const r of arom)r.forEach((i,k)=>{
+    const a=A[i],j=r[(k+1)%r.length];
+    if(share(i)==2)a.pi=1;
+    a.nb.find(x=>x.to==j).arom=A[j].nb.find(x=>x.to==i).arom=true;
+  });
+  for(const a of A)if(a.nb.length+a.lp-(a.pi||0)>4)throw Error("Ring molecules can't include atoms with more than four electron domains yet.");
+  for(const r of rings)if(r.length<8&&r.some(i=>A[i].nb.length+A[i].lp-(A[i].pi||0)==2&&A[i].nb.length==2))throw Error("A ring that small can't hold a linear (sp) atom.");
+  mol.rings=rings;mol.arom=arom;mol.dist=D;
+  mol.cycles=A.reduce((t,a)=>t+a.nb.length,0)/2-N+1;
+  return mol;
+}
+
+const COV={H:.32,B:.84,C:.77,N:.71,O:.67,F:.64,Si:1.13,P:1.08,S:1.03,Cl:.99,Ge:1.2,As:1.2,Se:1.18,Br:1.14,I:1.33};
+// Turn domains into springs and settle them: bond lengths, VSEPR angles, flat pi bonds, mild crowding.
+function relax(mol){
+  const A=mol.atoms,rad=Math.PI/180,pts=A.map((a,i)=>({at:i})),dom=A.map(a=>a.nb.map(x=>x.to));
+  A.forEach((a,i)=>{for(let k=0;k<a.lp-(a.pi||0);k++){pts.push({at:i,lp:true});dom[i].push(pts.length-1)}});
+  const N=pts.length,springs=[],flat=[],push=[],near=new Set(),key=(a,b)=>a<b?a*N+b:b*N+a;
+  const len=(i,j)=>{
+    if(j>=A.length)return .9;
+    const x=A[i].nb.find(x=>x.to==j);
+    return((COV[A[i].el]||1.35)+(COV[A[j].el]||1.35))*(x.arom?.905:[0,1,.87,.78][x.order]);
+  };
+  A.forEach((a,i)=>a.nb.forEach(x=>{if(x.to>i){springs.push([i,x.to,len(i,x.to),100]);near.add(key(i,x.to))}}));
+  for(let j=A.length;j<N;j++){springs.push([pts[j].at,j,.9,100]);near.add(key(pts[j].at,j))}
+  A.forEach((a,i)=>{
+    const d=dom[i],n=d.length;
+    const inner=(x,y)=>Math.min(...mol.rings.filter(r=>{const k=r.indexOf(i),L=r.length;return k>=0&&[r[(k+1)%L],r[(k+L-1)%L]].every(z=>z==x||z==y)}).map(r=>r.length));
+    const pairs=d.flatMap((x,p)=>d.slice(p+1).map(y=>({x,y,L:inner(x,y)})));
+    for(const p of pairs)if(p.L<Infinity)p.g=p.L==5&&a.nb.length==2&&(a.el=="S"||a.el=="Se")?90:n==3?(p.L<7?180-360/p.L:120):p.L<5?180-360/p.L:p.L==5?105:109.5;
+    const ringed=pairs.filter(p=>p.g);
+    for(const p of pairs)if(!p.g){
+      if(n==2)p.g=180;
+      else if(n==3)p.g=ringed.length==2?360-ringed[0].g-ringed[1].g:ringed.length==1?(360-ringed[0].g)/2:120;
+      else if(ringed.length==1){
+        const r=ringed[0],outer=109.5+(109.5-r.g)*.12,touch=[p.x,p.y].some(z=>z==r.x||z==r.y);
+        p.g=touch?Math.acos(-Math.cos(r.g*rad/2)*Math.cos(outer*rad/2))/rad:outer;
+      }else p.g=109.5;
+    }
+    for(const p of pairs){
+      if(near.has(key(p.x,p.y))&&p.L==3)continue;
+      const u=len(i,p.x),v=len(i,p.y);
+      springs.push([p.x,p.y,Math.sqrt(u*u+v*v-2*u*v*Math.cos(p.g*rad)),ringed.length>1&&p.L==Infinity&&n==4?5:20]);
+    }
+    if(n==3)flat.push([i,...d,8]);
+  });
+  // Neighbouring group 16 atoms (S-S, O-O) prefer a twist near 90 degrees, which gives S8 its crown.
+  const chalc=e=>e=="O"||e=="S"||e=="Se";
+  A.forEach((a,i)=>a.nb.forEach(x=>{
+    const b=A[x.to];
+    if(x.to<i||a.nb.length!=2||b.nb.length!=2||!chalc(a.el)||!chalc(b.el))return;
+    const p=a.nb.find(y=>y.to!=x.to).to,r=b.nb.find(y=>y.to!=i).to,c=1/3,s=Math.sqrt(8)/3,u=len(i,p),v=len(x.to,r),w=len(i,x.to)+(u+v)*c,f=98*rad;
+    if(p!=r&&!near.has(key(p,r)))springs.push([p,r,Math.sqrt(w*w+(u*s)**2+(v*s)**2-2*u*v*s*s*Math.cos(f)),2]);
+  }));
+  const two=new Set(springs.map(s=>key(s[0],s[1])));
+  A.forEach((a,i)=>a.nb.forEach(x=>{
+    if(x.to<i)return;
+    const w=x.order==2||x.arom?4:dom[i].length==3&&dom[x.to].length==3&&!mol.rings.some(r=>r.includes(i)&&r.includes(x.to))?.02:0;
+    if(w&&dom[i].length<4&&dom[x.to].length<4)for(const p of dom[i])for(const r of dom[x.to])if(p!=x.to&&r!=i&&p!=r)flat.push([i,x.to,p,r,w]);
+  }));
+  for(let i=0;i<N;i++)for(let j=i+1;j<N;j++)if(!two.has(key(i,j))&&pts[i].at!=pts[j].at)push.push([i,j,(pts[i].lp?.6:1)*(pts[j].lp?.6:1)*2]);
+  const X=3*N;
+  function energy(x,g,crowd,level){
+    g.fill(0);let E=0;
+    for(const[i,j,d0,k]of springs){
+      const a=3*i,b=3*j,u=x[a]-x[b],v=x[a+1]-x[b+1],w=x[a+2]-x[b+2],d=Math.sqrt(u*u+v*v+w*w)+1e-9,e=d-d0,f=2*k*e/d;
+      E+=k*e*e;g[a]+=f*u;g[a+1]+=f*v;g[a+2]+=f*w;g[b]-=f*u;g[b+1]-=f*v;g[b+2]-=f*w;
+    }
+    for(const[i,j,k0]of push){
+      const a=3*i,b=3*j,u=x[a]-x[b],v=x[a+1]-x[b+1],w=x[a+2]-x[b+2],d=u*u+v*v+w*w+.05,k=k0*crowd,f=-4*k/(d*d*d);
+      E+=k/(d*d);g[a]+=f*u;g[a+1]+=f*v;g[a+2]+=f*w;g[b]-=f*u;g[b+1]-=f*v;g[b+2]-=f*w;
+    }
+    if(level)for(const[i,j,k,l,w0]of flat){
+      const w=w0*level,o=3*i,P=[j,k,l].map(t=>[x[3*t]-x[o],x[3*t+1]-x[o+1],x[3*t+2]-x[o+2]]);
+      const c=[cross(P[1],P[2]),cross(P[2],P[0]),cross(P[0],P[1])],V=dot3(P[0],c[0]);
+      E+=w*V*V;
+      [j,k,l].forEach((t,m)=>{for(let q=0;q<3;q++){const f=2*w*V*c[m][q];g[3*t+q]+=f;g[o+q]-=f}});
+    }
+    return E;
+  }
+  const dot=(a,b)=>{let t=0;for(let i=0;i<X;i++)t+=a[i]*b[i];return t};
+  function minimize(x,crowd,level,steps){ // L-BFGS
+    let g=new Float64Array(X),E=energy(x,g,crowd,level);const mem=[];
+    for(let it=0;it<steps;it++){
+      const d=Float64Array.from(g),al=[];
+      for(let m=mem.length-1;m>=0;m--){const{s,y,r}=mem[m];al[m]=r*dot(s,d);for(let i=0;i<X;i++)d[i]-=al[m]*y[i]}
+      const l=mem[mem.length-1],sc=l?1/(l.r*dot(l.y,l.y)):.002;
+      for(let i=0;i<X;i++)d[i]*=sc;
+      mem.forEach(({s,y,r},m)=>{const b=r*dot(y,d);for(let i=0;i<X;i++)d[i]+=s[i]*(al[m]-b)});
+      let slope=-dot(g,d),big=0;for(let i=0;i<X;i++)big=Math.max(big,Math.abs(d[i]));
+      if(slope>=0){if(!mem.length)break;mem.length=0;continue}
+      let t=Math.min(1,.5/big),nx,ng=new Float64Array(X),nE,ok=false;
+      for(let k=0;k<25;k++,t/=2){nx=x.map((v,i)=>v-t*d[i]);nE=energy(nx,ng,crowd,level);if(nE<=E+1e-4*t*slope){ok=true;break}}
+      if(!ok){if(!mem.length)break;mem.length=0;continue}
+      const s=nx.map((v,i)=>v-x[i]),y=ng.map((v,i)=>v-g[i]),sy=dot(s,y);
+      if(sy>1e-12){mem.push({s,y,r:1/sy});if(mem.length>10)mem.shift()}
+      const gain=E-nE;x=nx;g=ng;E=nE;
+      if(gain<1e-10&&dot(g,g)<1e-8)break;
+    }
+    return{x,E};
+  }
+  let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647-.5; // fixed seed: same picture every time
+  let tries=[];
+  // Unfold first without the flatness rule, which would otherwise lock a crumpled ring in place.
+  for(let t=0;t<24;t++){
+    const size=2+Math.cbrt(N)*1.6,x=Float64Array.from({length:X},()=>rnd()*size);
+    tries.push(minimize(minimize(minimize(x,.05,0,80).x,3,0,120).x,1,1,120));
+  }
+  tries=tries.sort((a,b)=>a.E-b.E).slice(0,3).map(t=>minimize(t.x,1,1,1500)).sort((a,b)=>a.E-b.E);
+  const best=tries[0].x,at=i=>[best[3*i],best[3*i+1],best[3*i+2]];
+  // Turn the flattest side toward the viewer.
+  const mid=mul3(A.reduce((t,_,i)=>add3(t,at(i)),[0,0,0]),1/A.length),P=A.map((_,i)=>add3(at(i),mul3(mid,-1)));
+  const axis=(not)=>{let v=unit([.61,.53,.59]);for(let k=0;k<200;k++){if(not)v=add3(v,mul3(not,-dot3(v,not)));v=unit(P.reduce((t,p)=>add3(t,mul3(p,dot3(p,v))),mul3(v,1e-6)))}return v};
+  const ex=axis(),ey=axis(ex),ez=cross(ex,ey),frame=v=>[dot3(v,ex),dot3(v,ey),dot3(v,ez)];
+  const lps=[],bonds=[];
+  A.forEach((a,i)=>{a.pos=frame(P[i]);a.nb.forEach(x=>{if(x.to>i)bonds.push({a:i,b:x.to,order:x.order,arom:x.arom})})});
+  for(let j=A.length;j<N;j++)lps.push({i:pts[j].at,d:unit(frame(add3(at(j),mul3(at(pts[j].at),-1))))});
+  A.forEach((a,i)=>{ // a lone pair in the pi system sits half above and half below the ring
+    if(!a.pi)return;
+    const[p,q]=a.nb.map(x=>add3(A[x.to].pos,mul3(a.pos,-1))),n=unit(cross(p,q));
+    lps.push({i,d:n,half:true},{i,d:mul3(n,-1),half:true});
+  });
+  return{atoms:A,bonds,lps,energy:tries[0].E,thick:Math.max(...A.filter(a=>a.el!="H").map(a=>Math.abs(a.pos[2])))};
+}
+// Relaxed angles vary slightly, so report near-equal ones together as whole degrees.
+function ringAngles(dirs){
+  const planar=dirs.length==3&&Math.abs(dot3(dirs[0],cross(dirs[1],dirs[2])))<.1;
+  const all=dirs.flatMap((a,i)=>dirs.slice(i+1).map(b=>({a,b,g:Math.acos(Math.max(-1,Math.min(1,dot3(a,b))))*180/Math.PI}))).sort((x,y)=>x.g-y.g),out=[];
+  for(const x of all){const l=out[out.length-1];l&&x.g-l[0].g<4?l.push(x):out.push([x])}
+  return out.map(l=>{const mean=l.reduce((t,x)=>t+x.g,0)/l.length;return{...l.reduce((p,x)=>Math.abs(x.g-mean)<Math.abs(p.g-mean)?x:p),label:(!planar&&Math.abs(mean-109.5)<.6?109.5:Math.round(mean))+"°"}});
+}
+function hill(A){
+  const n={};A.forEach(a=>n[a.el]=(n[a.el]||0)+1);
+  const ks=Object.keys(n).sort((a,b)=>n.C?(b=="C")-(a=="C")||(b=="H")-(a=="H")||(a<b?-1:1):a<b?-1:1);
+  return ks.map(k=>k+(n[k]>1?n[k]:"")).join("");
+}
 function build(text){
+  const ring=ringInput(text);
+  if(ring)return{multi:ring};
   const s=text.replace(/[=≡]|-(?=[A-Z(])/g,"");
   try{return{single:solve(s)}}
   catch(e){parse(s);return{multi:chain(s)}}
@@ -316,7 +615,7 @@ function singleScene(m){
   return{atoms,bonds,lps,centers:m.terms.length>1?[{i:0,dirs:nbr}]:[]};
 }
 function multiScene(m){
-  const g=embed(m),count={};
+  const g=m.rings?relax(m):embed(m),count={};
   const mid=mul3(g.atoms.reduce((t,a)=>add3(t,a.pos),[0,0,0]),1/g.atoms.length);
   const centers=[];
   g.atoms.forEach((a,i)=>{
@@ -325,9 +624,10 @@ function multiScene(m){
     if(a.nb.length>1)centers.push({i,dirs:a.nb.map(x=>unit(add3(g.atoms[x.to].pos,mul3(a.pos,-1))))});
   });
   g.atoms.forEach(a=>a.pos=add3(a.pos,mul3(mid,-1)));
-  return{...g,centers};
+  return{...g,centers,ring:!!m.rings};
 }
-const angleList=dirs=>angles(dirs.map(d=>({d})));
+const angleList=dirs=>scene&&scene.ring?ringAngles(dirs):angles(dirs.map(d=>({d})));
+const deg=x=>x.label||x.g+"°";
 function pick(k){
   sel=k;angs=scene.centers[k]?angleList(scene.centers[k].dirs):[];
   document.querySelectorAll("[data-c]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.c==k));
@@ -345,14 +645,33 @@ function singlePanel(m){
   if(dia)rows.push(["Bond order",m.terms[0].order]);
   return"<h2>"+name+"</h2><div>"+sub(f)+(m.q?" (charge "+(m.q>0?"+":"−")+Math.abs(m.q)+")":"")+"</div>"+table(rows)+(m.lp&&!dia?"<p class='hint'>The model uses ideal angles. Lone pairs usually squeeze real bond angles a few degrees smaller.</p>":"")+m.notes.map(n=>"<p class='hint'>"+n+"</p>").join("");
 }
+function ringHead(m){
+  const esc=s=>s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+  const cage=m.rings.length!=m.cycles,kinds=m.rings.map(r=>r.length+"-membered"+(m.arom.includes(r)?" aromatic":""));
+  const list=[...new Set(kinds)].map(k=>kinds.filter(x=>x==k).length+" × "+k).join("<br>");
+  const six=m.rings.length==1&&m.rings[0].length==6&&m.rings[0].every(i=>m.atoms[i].nb.length+m.atoms[i].lp==4);
+  let h="<h2 style='overflow-wrap:anywhere'>"+(m.fromFormula?sub(esc(m.title)):esc(m.title[0].toUpperCase()+m.title.slice(1)))+"</h2><div>"+sub(hill(m.atoms))+(m.q?" (charge "+(m.q>0?"+":"−")+Math.abs(m.q)+")":"")+"</div>";
+  h+=table([[cage?"Cage faces":"Rings",list],["Ring shape",ringFlat(m)?"flat":six?"chair":"puckered"]]);
+  if(m.isomers)h+="<p class='hint'>Other molecules share this formula. This is the common ring one.</p>";
+  if(m.stereo)h+="<p class='hint'>Stereo marks (@, /, \\) aren't modelled, so this may show a different stereoisomer.</p>";
+  if(m.arom.length)h+="<p class='hint'>Aromatic: the dashed bonds share their electrons around the ring, so they are between single and double.</p>";
+  if(m.rings.some(r=>r.length<5))h+="<p class='hint'>Small rings are strained. Their bond angles are forced well below the VSEPR ideal.</p>";
+  return h;
+}
+function ringFlat(m){
+  return m.rings.every(r=>{const p=r.map(i=>scene.atoms[i].pos),c=mul3(p.reduce(add3),1/p.length);
+    const n=unit(p.reduce((t,v,i)=>add3(t,cross(add3(v,mul3(c,-1)),add3(p[(i+1)%p.length],mul3(c,-1)))),[0,0,0]));
+    return p.every(v=>Math.abs(dot3(add3(v,mul3(c,-1)),n))<.08)});
+}
 function multiPanel(m){
-  const n=scene.centers.length,f=m.key.replace(/[+\-−]$/,"");
-  let h="<h2>"+(n?n+" central atom"+(n>1?"s":""):"Linear")+"</h2><div>"+sub(f)+(m.q?" (charge "+(m.q>0?"+":"−")+"1)":"")+"</div>";
+  const n=scene.centers.length,f=(m.key||"").replace(/[+\-−]$/,"");
+  let h=m.rings?ringHead(m):"<h2>"+(n?n+" central atom"+(n>1?"s":""):"Linear")+"</h2><div>"+sub(f)+(m.q?" (charge "+(m.q>0?"+":"−")+"1)":"")+"</div>";
   if(n)h+="<p class='hint'>Select an atom to see its angles.</p>";
   scene.centers.forEach((c,k)=>{
-    const a=scene.atoms[c.i],nb=a.nb.length,sn=nb+a.lp;
-    h+="<button type='button' class='center' data-c='"+k+"'><b>"+a.name+": "+(NAMES[nb+","+a.lp]||EDOM[sn])+"</b><br>AX"+nb+(a.lp?"E"+(a.lp>1?a.lp:""):"")+", "+HYB[sn]+", "+angleList(c.dirs).map(x=>x.g+"°").join(", ")+"</button>";
+    const a=scene.atoms[c.i],nb=a.nb.length,lp=a.lp-(a.pi||0),sn=nb+lp;
+    h+="<button type='button' class='center' data-c='"+k+"'><b>"+a.name+": "+(NAMES[nb+","+lp]||EDOM[sn])+"</b>"+(m.rings&&a.charge?" (charge "+(a.charge>0?"+":"−")+Math.abs(a.charge)+")":"")+"<br>AX"+nb+(a.lp?"E"+(a.lp>1?a.lp:""):"")+", "+HYB[sn]+", "+angleList(c.dirs).map(deg).join(", ")+(a.pi?"<br>One lone pair joins the ring's π electrons":"")+"</button>";
   });
+  if(m.rings)return h+"<p class='hint'>Angles come from a simple model that balances ideal VSEPR angles against closing the ring. Real values can differ by a few degrees.</p>";
   return h+"<p class='hint'>Angles are ideal values. Twists around single bonds are one reasonable pose, since real molecules rotate there.</p>";
 }
 function show(text){
@@ -360,7 +679,7 @@ function show(text){
     const r=build(text),m=r.single||r.multi;
     const next=r.single?singleScene(m):multiScene(m);
     model=m;scene=next;$("err").textContent="";
-    rx=-.3;ry=r.single?1:.45;
+    rx=next.ring?(next.thick<.12?-.5:-1.15):-.3;ry=r.single?1:next.ring?.25:.45;
     angs=scene.centers[0]?angleList(scene.centers[0].dirs):[];
     $("info").innerHTML=r.single?singlePanel(m):multiPanel(m);
     document.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>pick(+b.dataset.c));
@@ -395,8 +714,9 @@ function draw(){
       items.push({z:(p.z+q.z)/2,f(){
         let nx=-(q.y-p.y),ny=q.x-p.x;const L=Math.hypot(nx,ny);
         if(L<.01)return;nx/=L;ny/=L;
-        for(let k=0;k<bd.order;k++){const o=(k-(bd.order-1)/2)*S*.11;
-          ctx.strokeStyle=EL[(i<N/2?A:B).el].c;ctx.lineWidth=S*(bd.order>1?.065:.11)*p.k;ctx.lineCap="round";
+        const lines=bd.arom?2:bd.order;
+        for(let k=0;k<lines;k++){if(bd.arom&&k&&i%2)continue;const o=(k-(lines-1)/2)*S*.11;
+          ctx.strokeStyle=EL[(i<N/2?A:B).el].c;ctx.lineWidth=S*(lines>1?.065:.11)*p.k;ctx.lineCap=bd.arom?"butt":"round";
           ctx.beginPath();ctx.moveTo(p.x+nx*o,p.y+ny*o);ctx.lineTo(q.x+nx*o,q.y+ny*o);ctx.stroke()}
       }});
     }
@@ -408,7 +728,7 @@ function draw(){
       ctx.fillStyle="rgba(120,220,255,.28)";ctx.strokeStyle="rgba(150,230,255,.7)";ctx.lineWidth=1;
       ctx.beginPath();ctx.ellipse(p.x,p.y,len,R,ang,0,7);ctx.fill();ctx.stroke();
       ctx.fillStyle="#dff8ff";
-      for(const s of[-1,1]){ctx.beginPath();ctx.arc(p.x-Math.sin(ang)*s*R*.35,p.y+Math.cos(ang)*s*R*.35,2.5,0,7);ctx.fill()}
+      for(const s of l.half?[0]:[-1,1]){ctx.beginPath();ctx.arc(p.x-Math.sin(ang)*s*R*.35,p.y+Math.cos(ang)*s*R*.35,2.5,0,7);ctx.fill()}
     }});
   }
   items.sort((a,b)=>a.z-b.z).forEach(i=>i.f());
@@ -419,7 +739,7 @@ function draw(){
     const pts=Array.from({length:25},(_,k)=>{const t=om*k/24;return pr(add3(o,an.a.map((x,j)=>R*(x*Math.cos(t)+perp[j]*Math.sin(t)))))});
     ctx.strokeStyle="#ffd166";ctx.lineWidth=1.5;ctx.setLineDash([4,4]);ctx.beginPath();
     pts.forEach((p,k)=>k?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();ctx.setLineDash([]);
-    const m=pts[12],s=an.g+"°";ctx.font="600 13px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";
+    const m=pts[12],s=deg(an);ctx.font="600 13px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";
     ctx.lineWidth=4;ctx.strokeStyle="#0f1b26";ctx.strokeText(s,m.x,m.y);ctx.fillStyle="#ffd166";ctx.fillText(s,m.x,m.y);
   });
 }
@@ -435,6 +755,8 @@ $("lp").onchange=$("ang").onchange=draw;
 $("f").onsubmit=e=>{e.preventDefault();show($("q").value)};
 for(const f of["H2CCH2","CH3CH2OH","CH3COOH","CO2","BF3","CH4","NH3","H2O","PCl5","SF4","ClF3","XeF4","SF6","NO3-","SO4^2-"]){
   const b=document.createElement("button");b.type="button";b.textContent=sub(f);b.onclick=()=>{$("q").value=f;show(f)};$("ex").append(b)}
+for(const f of["benzene","cyclohexane","cyclopropane","cyclopentane","pyridine","pyrrole","naphthalene","C6H5OH","S8","P4","cubane","caffeine"]){
+  const b=document.createElement("button");b.type="button";b.textContent=/[a-z]{3}/.test(f)?f:sub(f);b.onclick=()=>{$("q").value=f;show(f)};$("exr").append(b)}
 addEventListener("resize",draw);
 show($("q").value);
 </script>
