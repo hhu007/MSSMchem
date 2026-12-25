@@ -404,7 +404,7 @@ function expand(mol){
 function ringInput(text){
   const s=text.trim().replace(/[₀-₉]/g,d=>"₀₁₂₃₄₅₆₇₈₉".indexOf(d)).replace(/[−–]/g,"-").replace(/⁺/g,"+").replace(/⁻/g,"-").replace(/≡/g,"#");
   const name=s.toLowerCase().replace(/\s+/g," ");
-  if(Object.hasOwn(RINGS,name))return finish(smiles(RINGS[name]),{title:name});
+  if(Object.prototype.hasOwnProperty.call(RINGS,name))return finish(smiles(RINGS[name]),{title:name});
   let m=s.match(/^(?:cyclo-?|c-)(?=[A-Z(])(.*)$/);
   if(m)return finish(smiles(cyclo(m[1].replace(/\s/g,""))),{title:"cyclo-"+m[1],fromFormula:true});
   const bare=s.replace(/\[[^\]]*\]/g,"*");
@@ -603,7 +603,8 @@ function build(text){
 
 const $=id=>document.getElementById(id),cv=$("c"),ctx=cv.getContext("2d");
 let model,scene,sel=0,angs,rx=-.3,ry=1,zoom=1,px=0,py=0;
-const sub=s=>s.replace(/(?<=[A-Za-z)])\d+/g,d=>[...d].map(x=>"₀₁₂₃₄₅₆₇₈₉"[x]).join(""));
+// No regex lookbehind here: iPhones before iOS 16.4 reject the whole script over it.
+const sub=s=>s.replace(/([A-Za-z)])(\d+)/g,(_,c,d)=>c+[...d].map(x=>"₀₁₂₃₄₅₆₇₈₉"[x]).join(""));
 function singleScene(m){
   const g=layout(m),atoms=[{el:m.c,pos:[0,0,0]}],bonds=[],lps=g.lps.map(d=>({i:0,d})),nbr=[];
   for(const t of g.bonds){
